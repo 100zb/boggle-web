@@ -6,6 +6,8 @@ use App\Config;
 use App\Controller\AuthController;
 use App\Controller\PageController;
 use App\Controller\PartieController;
+use App\Controller\ProfilController;
+use App\Controller\SalonController;
 use App\Router;
 use App\Session;
 use App\Vue;
@@ -44,8 +46,31 @@ $routeur->get('/mot-de-passe-oublie', [AuthController::class, 'formulaireOubli']
 $routeur->post('/mot-de-passe-oublie', [AuthController::class, 'oubli']);
 $routeur->get('/reinitialiser', [AuthController::class, 'formulaireReinitialisation']);
 $routeur->post('/reinitialiser', [AuthController::class, 'reinitialisation']);
-$routeur->get('/parties', [PartieController::class, 'liste']);
-$routeur->post('/parties/nouvelle', [PartieController::class, 'nouvelle']);
+
+// salons (attente des joueurs + chat)
+$routeur->get('/parties', [SalonController::class, 'liste']);
+$routeur->post('/salons/creer', [SalonController::class, 'creer']);
+$routeur->get('/salon', [SalonController::class, 'voir']);
+$routeur->post('/salon/rejoindre', [SalonController::class, 'rejoindre']);
+$routeur->post('/salon/quitter', [SalonController::class, 'quitter']);
+$routeur->post('/salon/lancer', [SalonController::class, 'lancer']);
+$routeur->get('/salon/etat', [SalonController::class, 'etat']);
+$routeur->post('/salon/message', [SalonController::class, 'message']);
+
+// partie
+$routeur->get('/partie', [PartieController::class, 'jouer']);
+$routeur->post('/partie/mot', [PartieController::class, 'mot']);
+$routeur->get('/partie/etat', [PartieController::class, 'etat']);
+$routeur->get('/partie/resultat', [PartieController::class, 'resultat']);
+$routeur->get('/historique', [PartieController::class, 'historique']);
+
+// profil et RGPD
+$routeur->get('/profil', [ProfilController::class, 'voir']);
+$routeur->post('/profil', [ProfilController::class, 'modifier']);
+$routeur->post('/profil/export', [ProfilController::class, 'exporter']);
+$routeur->post('/profil/supprimer', [ProfilController::class, 'supprimer']);
+$routeur->get('/joueur', [ProfilController::class, 'joueur']);
+
 $routeur->get('/confidentialite', [PageController::class, 'confidentialite']);
 
 $routeur->lancer($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI']);

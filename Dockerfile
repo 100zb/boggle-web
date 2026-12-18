@@ -1,6 +1,6 @@
 FROM php:8.3-apache
 
-# pdo_pgsql pour PostgreSQL, git pour composer, gcc et make pour le moteur C (suite de la SAE)
+# pdo_pgsql pour PostgreSQL, git pour composer, gcc et make pour le moteur C
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev git unzip gcc make \
     && docker-php-ext-install pdo_pgsql \
@@ -20,3 +20,10 @@ RUN composer install --no-dev --no-interaction --no-progress --no-autoloader
 
 COPY . .
 RUN composer dump-autoload --optimize --no-dev
+
+# moteur C (module L1) : compile dans l'image, puis dictionnaire binaire .lex
+# le dico est versionne compresse (words.txt.gz du module Java s'il est la, sinon dico.txt.gz)
+RUN cd moteur && make -s \
+    && if [ -f data/words.txt.gz ]; then SRC=data/words.txt.gz; else SRC=data/dico.txt.gz; fi \
+    && gunzip -c $SRC > /tmp/dico.txt && make -s dico DICO=/tmp/dico.txt && rm /tmp/dico.txt \
+    && rm -rf obj lib

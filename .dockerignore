@@ -4,3 +4,8 @@ vendor
 bdd
 tests
 *.md
+moteur/bin
+moteur/obj
+moteur/lib
+moteur/data/dico.lex
+moteur/data/dico.txt

@@ -68,4 +68,43 @@ class JoueurModel
             throw $e;
         }
     }
+
+    // profil complet (email, nom, prenom dechiffres) : seulement pour le joueur lui-meme
+    public function profilPrive(int $id): ?array
+    {
+        $req = $this->bdd->prepare('SELECT * FROM profil_prive(?, ?)');
+        $req->execute([$id, Config::get('CLE')]);
+        return $req->fetch() ?: null;
+    }
+
+    // nom et prenom sont chiffres en base (pgp_sym_encrypt), bio et visibilite en clair
+    public function modifierProfil(int $id, string $nom, string $prenom, string $bio, bool $public): void
+    {
+        $this->bdd->beginTransaction();
+        $this->bdd->prepare('CALL modifier_identite(?, ?, ?, ?)')->execute([$id, $nom, $prenom, Config::get('CLE')]);
+        $this->bdd->prepare('CALL modifier_profil(?, ?, ?, ?)')->execute([$id, '', $bio, $public ? 'true' : 'false']);
+        $this->bdd->commit();
+    }
+
+    // RGPD, droit d'acces : toutes les donnees du joueur en JSON
+    public function exporter(int $id): string
+    {
+        $req = $this->bdd->prepare('SELECT export_donnees(?, ?)');
+        $req->execute([$id, Config::get('CLE')]);
+        return (string) $req->fetchColumn();
+    }
+
+    // RGPD, droit a l'effacement : anonymisation (l'historique des autres reste juste)
+    public function supprimer(int $id): void
+    {
+        $this->bdd->prepare('CALL supprimer_joueur(?)')->execute([$id]);
+    }
+
+    // la vue profil_public ne montre que les profils rendus publics, sans email ni nom
+    public function profilPublic(string $pseudo): ?array
+    {
+        $req = $this->bdd->prepare('SELECT * FROM profil_public WHERE LOWER(pseudo) = LOWER(?)');
+        $req->execute([$pseudo]);
+        return $req->fetch() ?: null;
+    }
 }

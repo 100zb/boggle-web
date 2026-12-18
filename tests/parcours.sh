@@ -52,5 +52,5 @@ suivre / | grep -q "Mot de passe chang" && ok "mot de passe change" || ko "reini
 suivre "/reinitialiser?jeton=$JETON" | grep -q "plus valable" && ok "lien inutilisable une 2e fois" || ko "usage unique"
 T=$(csrf /); post /connexion --data-urlencode "csrf=$T" --data-urlencode "pseudo=$P" --data-urlencode "mdp=$NOUV" >/dev/null
 suivre /parties | grep -q "Salut $P" && ok "connexion avec le nouveau mot de passe (compte debloque)" || ko "connexion apres reinit"
-T=$(csrf /parties); [[ $(post /parties/nouvelle --data-urlencode "csrf=$T") == *"/parties" ]] && ok "bouton nouvelle partie" || ko "nouvelle partie"
+T=$(csrf /parties); [[ $(post /salons/creer --data-urlencode "csrf=$T" -d nom=Essai -d taille=4 -d duree=180 -d max=4) == *"/salon?id="* ]] && ok "creation d'un salon (le jeu complet est teste par jeu.sh)" || ko "creation salon"
 exit ${FAIL:-0}

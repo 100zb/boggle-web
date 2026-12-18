@@ -11,16 +11,31 @@ Le site se connecte avec le rôle `boggle_web` et passe par les fonctions SQL de
 ```
 public/index.php        contrôleur frontal : configuration, en-têtes de sécurité, routes
 src/Router.php          associe une URL à un contrôleur, vérifie le jeton CSRF de tous les POST
-src/Controller/         AuthController (comptes), PartieController (page des parties), PageController
-src/Model/              JoueurModel, SecuriteModel : requêtes préparées vers les fonctions SQL
+src/Controller/         AuthController (comptes), SalonController (salons, chat, lancement),
+                        PartieController (partie, résultats, historique), ProfilController (profil, RGPD), PageController
+src/Model/              JoueurModel, SecuriteModel, SalonModel, PartieModel : requêtes préparées vers la BDD
+src/Moteur.php          appelle les exécutables du moteur C avec exec() (grid_build, solve)
 src/Session.php         cookie de session, connexion, expiration, messages flash
 src/Csrf.php            jeton anti-CSRF
 src/Validation.php      règles du pseudo, de l'email et du mot de passe
 src/Mailer.php          envoi d'emails avec PHPMailer
 src/Vue.php + views/    gabarit commun (layout.php) et une vue par page
 bdd/                    scripts SQL du module L2
+public/js/              chat.js, salon.js, partie.js (fetch toutes les 2 s, chrono, clic sur les dés)
+moteur/                 moteur C du module L1 (sources, Makefile, tests) ; compilé dans l'image Docker
 docker/                 configuration Apache et PHP de l'image
 ```
+
+## Déroulement d'une partie
+
+1. `/parties` : liste des salons et création (nom, grille 4x4 à 6x6, durée, joueurs max). Le créateur entre dans son salon.
+2. `/salon?id=` : salle d'attente avec chat. Les autres joueurs rejoignent (le trigger `verif_salon` refuse un salon plein ou déjà lancé). `salon.js` redemande l'état toutes les 2 s : nouveaux joueurs, nouveaux messages, et ouverture de la partie dès qu'elle est lancée.
+3. « Lancer la partie » (créateur, ou n'importe quel joueur si le créateur est parti) : le PHP appelle `grid_build frequences.txt L C` puis `solve dico.lex 3 L C cases...` (on retire une grille qui a moins de 15 mots, 5 essais max), puis `lancer_partie()` en BDD.
+4. `/partie?id=` : grille, chrono, saisie au clavier ou au clic sur des dés voisins. Chaque mot part avec `fetch()` ; le PHP envoie seulement joueur, partie et mot, et c'est le trigger `avant_mot` qui décide si le mot est valide (présent dans les solutions) et combien il rapporte. Le temps restant est calculé par PostgreSQL : une seule horloge pour tout le monde.
+5. À la fin du chrono, `terminer_parties_expirees()` (appelée par chaque page de jeu) fige le résultat en JSONB, et les joueurs sont envoyés sur `/partie/resultat?id=` : classement, mots de chacun, mots que personne n'a trouvés. Le salon repasse en attente : on peut relancer.
+6. `/historique` : statistiques, parties jouées (`historique_joueur`), classement général (vue `classement`). `/profil` : prénom, nom (chiffrés), bio, profil public ou non, export JSON, suppression du compte (avec le mot de passe).
+
+Pourquoi pas de WebSocket : Apache + PHP traite une requête et s'arrête ; un serveur WebSocket demanderait un deuxième programme qui tourne en continu, ce que le plan gratuit de Render ne permet pas dans le même service. Une requête toutes les 2 s suffit pour un chat et un chrono.
 
 Pour ajouter une page : une méthode dans un contrôleur, une vue dans `views/`, une ligne dans `public/index.php`.
 
@@ -30,6 +45,7 @@ Il faut PHP 8.1 ou plus avec `pdo_pgsql`, Composer et PostgreSQL 16.
 
 ```
 composer install
+cd moteur && make && gunzip -k data/dico.txt.gz && make dico && cd ..   # moteur C + dico.lex
 createdb boggle
 cd bdd && psql -d boggle -f install.sql && cd ..
 cp .env.example .env      # puis remplir DB_PASSWORD (a_changer en local) et CLE
@@ -63,7 +79,9 @@ Toutes dans `.env.example`. Aucune n'est dans le dépôt : en local elles sont d
 2. Render : New > Web Service > ce dépôt GitHub, runtime **Docker**, plan **Free**, région Frankfurt. Ajouter les variables d'environnement.
 3. Chaque `git push` sur `main` redéploie le site.
 
-Le `Dockerfile` part de `php:8.3-apache`, ajoute `pdo_pgsql`, installe PHPMailer avec Composer et sert le dossier `public/` seulement. Apache écoute sur la variable `PORT` donnée par Render.
+Le `Dockerfile` part de `php:8.3-apache`, ajoute `pdo_pgsql`, installe PHPMailer avec Composer, compile le moteur C et construit `dico.lex`, et sert le dossier `public/` seulement.
+
+**Dictionnaire** : `moteur/data/dico.txt.gz` est la liste provisoire (318 881 mots). Pour utiliser le dictionnaire du module Java, ajouter `moteur/data/words.txt.gz` (`gzip -9 words.txt`) et `chartable.txt` à la place de `moteur/data/frequences.txt` : le Dockerfile prend `words.txt.gz` s'il existe. Apache écoute sur la variable `PORT` donnée par Render.
 
 **Emails** : le plan gratuit de Render bloque les ports SMTP 25, 465 et 587. On passe donc par Brevo sur le port 2525 (STARTTLS), toujours avec PHPMailer. PHPMailer est installé depuis son dépôt git officiel (voir `composer.json`).
 
@@ -96,9 +114,20 @@ Le `Dockerfile` part de `php:8.3-apache`, ajoute `pdo_pgsql`, installe PHPMailer
 | Seul `public/` est servi | `src/`, `views/`, `.env` ne sont pas accessibles par URL |
 | Secrets en variables d'environnement, `.env` dans `.gitignore` | rien de secret dans git |
 | Rôle `boggle_web` (moindre privilège) | même avec une injection SQL, pas d'accès aux hash ni aux emails chiffrés |
+| `exec()` : chemins fixes, `escapeshellarg` sur chaque argument, aucun texte du joueur | pas d'injection de commande ; les cases viennent de `grid_build`, pas du navigateur |
+| Le PHP n'envoie que joueur, partie, mot ; la BDD calcule validité et points | un joueur ne peut pas s'attribuer des points en trafiquant la requête |
+| Vérification « membre du salon » / « joueur de la partie » à chaque requête | on ne lit pas le chat d'un autre salon, on ne joue pas dans la partie d'un autre |
+| Chat affiché avec `textContent` (jamais `innerHTML`) | un message avec du HTML reste du texte |
+| Un message par seconde au plus, 500 caractères | anti-spam simple |
+| Suppression du compte : mot de passe redemandé | un ordinateur resté connecté ne suffit pas pour effacer un compte |
+| Export des données en POST avec CSRF | un autre site ne peut pas déclencher le téléchargement |
 
 RGPD : consentement à l'inscription (case obligatoire), page « Données personnelles », email facultatif, aucune ressource externe ni traceur. En base : email chiffré, profil privé par défaut, export, anonymisation, durées de conservation (voir `bdd/README.md`).
 
 ## Tests
 
 `tests/parcours.sh http://localhost:8000` joue le parcours complet avec curl : CSRF, XSS, inscription, connexion, blocage, mot de passe oublié, usage unique du lien.
+
+`PSQL="psql -d boggle -tA" tests/jeu.sh http://localhost:8000` joue une partie à 3 joueurs (A crée, B rejoint, C reste dehors) : salon plein, chat privé, lancement, mots valides / refusés / en double, fin du chrono (le script recule l'heure de début dans la base de test), résultats, historique, profil, export, suppression et anonymisation. `PSQL` doit pouvoir modifier la table `partie` (propriétaire de la base), seulement en local.
+
+`cd moteur && ./tests.sh` : les 17 tests du moteur C.

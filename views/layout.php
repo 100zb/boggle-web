@@ -14,6 +14,11 @@
         <span class="de">B</span><span class="de">O</span><span class="de">G</span><span class="de">G</span><span class="de">L</span><span class="de">E</span>
     </a>
     <?php if (Session::joueurId() !== null): ?>
+        <nav class="menu" aria-label="Menu principal">
+            <a href="/parties">Salons</a>
+            <a href="/historique">Historique</a>
+            <a href="/profil">Mon profil</a>
+        </nav>
         <div class="compte">
             <span>Connecté : <strong><?= e(Session::pseudo()) ?></strong></span>
             <form method="post" action="/deconnexion">

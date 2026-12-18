@@ -1,0 +1,5 @@
+data/dico.txt
+data/dico.lex
+bin/
+obj/
+lib/

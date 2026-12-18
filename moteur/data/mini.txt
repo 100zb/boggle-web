@@ -1,0 +1,8 @@
+CHAT
+CHATON un commentaire
+ POULAIN ignoree
+ZOO
+CHAT
+OUI
+VIE
+VIRE

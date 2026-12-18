@@ -81,7 +81,7 @@ Toutes dans `.env.example`. Aucune n'est dans le dépôt : en local elles sont d
 
 Le `Dockerfile` part de `php:8.3-apache`, ajoute `pdo_pgsql`, installe PHPMailer avec Composer, compile le moteur C et construit `dico.lex`, et sert le dossier `public/` seulement.
 
-**Dictionnaire** : `moteur/data/dico.txt.gz` est la liste provisoire (318 881 mots). Pour utiliser le dictionnaire du module Java, ajouter `moteur/data/words.txt.gz` (`gzip -9 words.txt`) et `chartable.txt` à la place de `moteur/data/frequences.txt` : le Dockerfile prend `words.txt.gz` s'il existe. Apache écoute sur la variable `PORT` donnée par Render.
+**Dictionnaire** : `moteur/data/words.txt.gz` (1 454 798 mots) vient du module Java (JDict), extrait du Wiktionnaire en français (dump du 01/11/2026, contenu sous licence CC BY-SA). Seulement des noms communs, verbes, adjectifs, adverbes, pronoms, déterminants, prépositions, conjonctions et interjections, sans sigles ni noms propres (`NormalizedExtractor ... --letters-only --no-capitals`). `moteur/data/frequences.txt` est le `chartable.txt` calculé sur les titres de ces mêmes mots (`CharTableMaker ... --titles-only --no-capitals`). Le Dockerfile prend `words.txt.gz` s'il existe, sinon l'ancienne liste provisoire `dico.txt.gz` (318 881 mots), gardée pour `moteur/tests.sh`. Apache écoute sur la variable `PORT` donnée par Render.
 
 **Emails** : le plan gratuit de Render bloque les ports SMTP 25, 465 et 587. On passe donc par Brevo sur le port 2525 (STARTTLS), toujours avec PHPMailer. PHPMailer est installé depuis son dépôt git officiel (voir `composer.json`).
 

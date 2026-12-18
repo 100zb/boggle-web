@@ -62,7 +62,10 @@ Boucles partout ou c'est possible. La recursion est gardee seulement quand une v
 
 ## Donnees
 
-`data/dico.txt` et `data/frequences.txt` sont provisoires (liste libre de 318 881 mots, licence MIT, paquet npm `an-array-of-french-words`).
+- `data/words.txt.gz` : dictionnaire du jeu, produit par le module Java a partir du Wiktionnaire (1 454 798 mots, sans sigles ni noms propres) ; le Dockerfile en fait `data/dico.lex`
+- `data/frequences.txt` : le `chartable.txt` du module Java (frequences des lettres dans ces memes mots, case QU comprise)
+- `data/dico.txt.gz` : ancienne liste provisoire (318 881 mots, licence MIT, paquet npm `an-array-of-french-words`), gardee pour `tests.sh` (BONJOUR, OUI, VIE...)
+
 Avec le module Java :
 - `words.txt` doit etre genere avec `--letters-only`, sinon une ligne `ADRESSE IP` est lue comme le mot `ADRESSE` suivi d'un commentaire
 - `chartable.txt` a deja le format de `frequences.txt`, il se donne directement a `grid_build`
